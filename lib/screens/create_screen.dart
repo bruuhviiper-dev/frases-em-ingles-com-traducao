@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -135,18 +135,25 @@ class _CreateScreenState extends State<CreateScreen> {
   }
 
   Future<Uint8List?> _capture() async {
-    // Garante que a foto de rede esteja carregada antes de capturar.
     if (_photoUrl != null) {
       try {
         await precacheImage(CachedNetworkImageProvider(_photoUrl!), context);
-        await WidgetsBinding.instance.endOfFrame;
       } catch (_) {}
     }
-    final boundary =
-        _cardKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-    final img = await boundary.toImage(pixelRatio: 3.5);
-    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-    return bytes?.buffer.asUint8List();
+    // Scroll preview back into view so RepaintBoundary has a valid layer.
+    _scrollController.jumpTo(0);
+    await WidgetsBinding.instance.endOfFrame;
+    final ctx = _cardKey.currentContext;
+    if (ctx == null) return null;
+    final boundary = ctx.findRenderObject();
+    if (boundary is! RenderRepaintBoundary) return null;
+    try {
+      final img = await boundary.toImage(pixelRatio: 3.5);
+      final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+      return bytes?.buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _shareImage(bool noWatermark) async {
